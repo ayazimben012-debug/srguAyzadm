@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AYAZ ADMIN | OSINT & DISCORD TERMINAL</title>
+    <style>
+        /* GENEL TEMA AYARLARI */
+        body { 
+            background: #020202; 
+            color: #00ff41; 
+            font-family: 'Courier New', monospace; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            height: 100vh; 
+            margin: 0; 
+            overflow: hidden;
+        }
+        .box { 
+            border: 2px solid #00ff41; 
+            padding: 40px; 
+            background: #000; 
+            box-shadow: 0 0 40px #00ff41; 
+            text-align: center; 
+            width: 450px; 
+            border-radius: 10px; 
+            position: relative;
+        }
+        h1 { letter-spacing: 2px; text-shadow: 0 0 10px #00ff41; margin-bottom: 25px; }
+        
+        /* GİRİŞ ALANLARI */
+        input { 
+            background: #000; 
+            border: 1px solid #00ff41; 
+            color: #00ff41; 
+            padding: 12px; 
+            width: 90%; 
+            margin-bottom: 20px; 
+            outline: none; 
+            border-radius: 5px; 
+            font-size: 14px;
+        }
+        button { 
+            background: #00ff41; 
+            color: #000; 
+            border: none; 
+            padding: 15px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            width: 96%; 
+            font-size: 16px; 
+            transition: 0.3s; 
+            border-radius: 5px; 
+            text-transform: uppercase;
+        }
+        button:hover { background: #fff; box-shadow: 0 0 20px #fff; }
+        
+        /* PANEL GİZLEME */
+        #panelEkrani { display: none; }
+        
+        /* ÇIKTI EKRANI (LOG) */
+        .log-output { 
+            text-align: left; 
+            background: #080808; 
+            border-left: 3px solid #00ff41; 
+            padding: 15px; 
+            margin-top: 20px; 
+            min-height: 150px; 
+            font-size: 13px; 
+            color: #00ff41; 
+            white-space: pre-wrap; 
+            word-wrap: break-word;
+        }
+        .online { color: #00ff41; text-shadow: 0 0 5px #00ff41; }
+        .offline { color: #ff0000; text-shadow: 0 0 5px #ff0000; }
+        .danger { color: #ff0000; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="loginEkrani" class="box">
+        <h1>[ SYSTEM AUTH ]</h1>
+        <p style="color: #888; font-size: 12px;">YETKİLİ ADMİN GİRİŞİ</p>
+        <input type="text" id="userInput" placeholder="Admin ID">
+        <input type="password" id="passInput" placeholder="Access Key">
+        <button onclick="checkLogin()">KİMLİĞİ DOĞRULA</button>
+        <p id="errorMsg" class="danger" style="display:none; margin-top:15px;">ERİŞİM ENGELLENDİ!</p>
+    </div>
+
+    <div id="panelEkrani" class="box">
+        <h1>AYAZ DISCORD OSINT</h1>
+        <p style="font-size: 13px;">Hedef Discord ID Giriniz:</p>
+        <input type="text" id="discordId" placeholder="Örn: 329644874012345678">
+        <button onclick="sorgulaDiscord()">DURUMU ÇEK</button>
+        
+        <div id="log" class="log-output">> Terminal Hazır. Bekleniyor...</div>
+    </div>
+
+    <script>
+        // --- GİRİŞ KONTROL SİSTEMİ ---
+        function checkLogin() {
+            const u = document.getElementById("userInput").value;
+            const p = document.getElementById("passInput").value;
+
+            // Senin özel bilgilerini buraya çaktım aga
+            if (u === "AyazAdmin" && p === "AyazAdmin187190706rblxsorg") {
+                document.getElementById("loginEkrani").style.display = "none";
+                document.getElementById("panelEkrani").style.display = "block";
+            } else {
+                document.getElementById("errorMsg").style.display = "block";
+                setTimeout(() => { document.getElementById("errorMsg").style.display = "none"; }, 2000);
+            }
+        }
+
+        // --- GERÇEK ZAMANLI DISCORD SORGUSU ---
+        async function sorgulaDiscord() {
+            const id = document.getElementById("discordId").value;
+            const log = document.getElementById("log");
+            
+            if(!id || id.length < 15) {
+                log.innerHTML = "> [HATA] Geçersiz veya eksik ID girdiniz!";
+                return;
+            }
+
+            log.innerHTML = "> Veritabanına bağlanılıyor...\n> " + id + " sorgulanıyor...";
+
+            try {
+                // Lanyard API kullanarak Discord'dan canlı veri çekiyoruz
+                const response = await fetch(`https://api.lanyard.rest/v1/users/${id}`);
+                const data = await response.json();
+
+                if (data.success) {
+                    const status = data.data.discord_status;
+                    let durumText = "";
+                    let durumClass = "";
+
+                    // Durum Kontrolü
+                    if (status === "online" || status === "dnd" || status === "idle") {
+                        durumText = "AKTİF";
+                        durumClass = "online";
+                    } else {
+                        durumText = "AKTİF DEĞİL";
+                        durumClass = "offline";
+                    }
+
+                    const username = data.data.discord_user.username;
+                    const tag = data.data.discord_user.discriminator;
+
+                    log.innerHTML = `> ID: ${id}\n`;
+                    log.innerHTML += `> Kullanıcı: ${username}#${tag}\n`;
+                    log.innerHTML += `> Durum: <span class="${durumClass}">${durumText}</span>\n`;
+                    log.innerHTML += `> Cihaz: ${data.data.active_on_discord_desktop ? "Masaüstü" : "Mobil/Web"}\n`;
+                    log.innerHTML += `> Son Güncelleme: ${new Date().toLocaleTimeString()}`;
+                } else {
+                    log.innerHTML = "> [!] Kullanıcı Bulunamadı.\n> Not: Hedef kişi Lanyard kullanan bir sunucuda olmalıdır.";
+                }
+            } catch (error) {
+                log.innerHTML = "> [HATA] API Sunucusuna ulaşılamadı!";
+            }
+        }
+    </script>
+</body>
+</html>
